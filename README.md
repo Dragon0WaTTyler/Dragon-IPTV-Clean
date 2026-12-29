@@ -1,17 +1,17 @@
 # Dragon IPTV Clean
 
-This repository is a clean generated mirror of the `hot-dodo` source playlist set.
+This repository generates clean catalogs from the configured Telegram-hue/Telegram source playlist.
 
 What it does:
 
-- Fetches raw `FIW_17*.m3u` files from [`hot-dodo`](https://github.com/mesbahikarim10-source/hot-dodo) during GitHub Actions.
+- Fetches the single configured extensionless source file during GitHub Actions, validates its extended M3U header, and stages it under a compatible local `.m3u` filename.
 - Keeps live TV streams, removes obvious movie and series entries, and preserves playback authentication parameters.
 - Classifies Arabic and English using explicit language markers and country prefixes instead of generic words such as `TV`, `news`, or `sport`.
 - Splits the output into Arabic-only and English-only catalogs with prioritized news and documentary channels.
 - Checks priority, news, and documentary streams during GitHub Actions and promotes a reachable alternate when the primary URL fails.
 - Commits generated `dist/` files back into this repository when the generated outputs change.
 
-The pipeline processes all source files when `source_selection.max_files` is `0` (or only the newest configured number), deduplicates quality variants, and keeps alternate URLs in each JSON catalog entry.
+The scheduled workflow fetches one configured file. Local builds retain the existing source-selection behavior. The pipeline deduplicates quality variants and keeps alternate URLs in each JSON catalog entry. A failed download, invalid playlist, or empty combined catalog stops the workflow before publishing, preserving the existing committed outputs. The new source was returning HTTP 404 when configured; successful live ingestion is not yet verified.
 
 Run the regression tests with:
 

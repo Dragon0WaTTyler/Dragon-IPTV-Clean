@@ -34,14 +34,42 @@ jobs:
       - name: Run pipeline tests
         run: python3 -m unittest discover -s tests -v
 
-      - name: Clone source repo
+      - name: Fetch and validate source playlist
         run: |
           rm -rf tmp/iptv-source
-          git clone --depth 1 https://github.com/mesbahikarim10-source/hot-dodo tmp/iptv-source
+          mkdir -p tmp/iptv-source
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          from urllib.request import urlopen
+
+          rules = json.loads(Path("config/iptv_rules.json").read_text())
+          repo = rules["source_repo"].removeprefix("https://github.com/")
+          url = f"https://raw.githubusercontent.com/{repo}/{rules['source_ref']}/{rules['source_file']}"
+          target = Path("tmp/iptv-source/FIW_1798566683_903673.m3u")
+          with urlopen(url, timeout=60) as response:
+              payload = response.read(100 * 1024 * 1024 + 1)
+          if len(payload) > 100 * 1024 * 1024:
+              raise SystemExit("Source playlist exceeds 100 MiB")
+          playlist = payload.decode("utf-8-sig")
+          if not playlist.lstrip().startswith("#EXTM3U") or "#EXTINF:" not in playlist:
+              raise SystemExit("Source is not a valid extended M3U playlist")
+          target.write_text(playlist, encoding="utf-8")
+          PY
 
       - name: Build dist
         run: |
           python3 scripts/build_iptv_dist.py --source-dir tmp/iptv-source --output-dir dist --health-check
+
+      - name: Reject empty generated catalogs
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          total = sum(len(json.loads(Path(f"dist/{lang}/dragon_iptv_catalog.json").read_text())) for lang in ("arabic", "english"))
+          if total == 0:
+              raise SystemExit("No usable channels; existing published dist retained")
+          PY
 
       - name: Show generated files
         run: |
